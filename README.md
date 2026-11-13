@@ -458,9 +458,18 @@ call -- see [Vendoring](#vendoring) above.
 
 ## GPIO
 
-On Linux, the gpio pull strength is considered to be part of the hardware
-platform.
-It needs to be configured at boot time, using either
+### Pull and drive mode
+
+`bias` in `bitters_gpio_cfg_t` sets an input's pull, and `mode` an
+output's drive. `BITTERS_GPIO_BIAS_PULL_UP`, `_PULL_DOWN` and `_DISABLED`,
+and `BITTERS_GPIO_MODE_OPEN_DRAIN` and `_OPEN_SOURCE`, are applied when the
+pin is enabled, through the GPIO v2 uAPI, and override whatever the boot
+configured.
+
+`BITTERS_GPIO_BIAS_DEFAULT` and `BITTERS_GPIO_MODE_DEFAULT` leave the pin
+as the platform configured it at boot, and print a reminder saying so (see
+[Suppress Warnings](#suppress-warnings) to silence it). That
+configuration is set with
 * on Raspberry Pi
   * `pinctrl` command (previously `raspi-gpio`), run `pinctrl help` for details.
     Example for pull up: `pinctrl set _pin_ pu`
