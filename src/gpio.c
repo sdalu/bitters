@@ -682,10 +682,10 @@ _bitters_gpio_warn_about_hardware_config(void) {
 
     fprintf(stderr,
 	"\n"
-	"bitters: Don't forget to configure at boot-time Raspberry PI with\n"
-	"       | necessary pull-up / pull-down / no-pull\n"
-	"       |   * raspi-gpio  (see: raspi-gpio help)\n"
-        "       |   * config.txt (see: config-txt/gpio.md)\n"
+	"bitters: a pin enabled with BITTERS_GPIO_BIAS_DEFAULT keeps the\n"
+	"       | pull-up / pull-down / no-pull configured at boot, with\n"
+	"       |   * pinctrl     (see: pinctrl help)\n"
+	"       |   * config.txt  (see: config-txt/gpio.md)\n"
 	"       |   * device-tree with brcm,pull (see: brcm,bcm2835-gpio.txt)\n"
 	"\n");
 }
@@ -743,7 +743,6 @@ bitters_gpio_init(void)
  initialized:
 #endif
 
-    BITTERS_GPIO_WARN_ABOUT_HARDWARE_CONFIG();
     return 0;
 }
 
@@ -826,7 +825,6 @@ bitters_gpio_pin_enable(bitters_gpio_pin_t *pin, bitters_gpio_cfg_t *cfg)
 	    flags |= GPIO_V2_LINE_FLAG_OPEN_SOURCE;
 	    break;
 	case BITTERS_GPIO_MODE_DEFAULT:
-	    BITTERS_GPIO_WARN_ABOUT_HARDWARE_CONFIG();
 	    break;
 	default:
 	    BITTERS_GPIO_LOG("unexepected mode value");

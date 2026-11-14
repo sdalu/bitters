@@ -54,10 +54,7 @@
 
 
 /**
- * Use behaviour defined by hardware
- * See: - raspi-gpio  (see: raspi-gpio help)
- *      - device-tree with brcm,pull (see: brcm,bcm2835-gpio.txt)
- *      - config.txt (see: config-txt/gpio.md)
+ * Push-pull output (the kernel configures it when the line is requested)
  */
 #define BITTERS_GPIO_MODE_DEFAULT			0
 /**
@@ -71,10 +68,10 @@
 
 
 /**
- * Use behaviour defined by hardware
- * See: - raspi-gpio  (see: raspi-gpio help)
+ * Keep the bias configured at boot
+ * See: - pinctrl     (see: pinctrl help)
  *      - device-tree with brcm,pull (see: brcm,bcm2835-gpio.txt)
- *      - config.txt (see: config-txt/gpio.md)
+ *      - config.txt  (see: config-txt/gpio.md)
  */
 #define BITTERS_GPIO_BIAS_DEFAULT			0
 /**
