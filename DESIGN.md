@@ -239,3 +239,25 @@ gpiochip, and `make tests-endian` inspects cross-compiled codegen.
 
 `make tag` runs both before it tags, because tagging something the suite
 has not passed is the mistake it exists to prevent.
+
+
+Reduced latency runs at FIFO 49, not at the maximum
+---------------------------------------------------
+
+`bitters_reduced_latency()` puts the calling thread under `SCHED_FIFO`
+at `BITTERS_REDUCED_LATENCY_PRIORITY`, 49. The kernel's threaded
+interrupt handlers run at FIFO 50, and GPIO edge events reach userspace
+through them: a caller above 50 that stays busy delays the very event it
+is waiting for, and at the maximum (99) it also outranks every kernel
+real-time thread. 49 is the highest priority that does neither.
+
+The priority is a constant rather than an argument. Taking it as an
+argument (`bitters_reduced_latency(int prio)`) was the alternative, and
+was set aside because it breaks the API for a choice nearly every
+caller would leave at the default.
+
+The call changes the calling thread only, and threads created later
+inherit it. The interrupt-callback thread is created with default
+attributes when the first interrupt pin is enabled, so calling it before
+that is what puts the callbacks under FIFO too; the header and the README
+say so.

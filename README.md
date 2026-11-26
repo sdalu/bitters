@@ -452,8 +452,14 @@ call -- see [Vendoring](#vendoring) above.
 | **Function**                | **Description**                                                          |
 |-----------------------------|--------------------------------------------------------------------------|
 | `bitters_init()`            | Initialize the library (all subsystems present)                          |
-| `bitters_reduced_latency()` | Reduce IO latency (raise scheduling priority, lock pages in memory)      |
+| `bitters_reduced_latency()` | Reduce IO latency (SCHED_FIFO at priority 49, lock pages in memory)      |
 | `bitters_version()`         | The version of the library actually linked against ([Version](#version)) |
+
+`bitters_reduced_latency()` changes the calling thread only, and threads
+created afterwards inherit it: call it before the first pin is enabled
+with an interrupt, so the thread running the callbacks inherits it too.
+Its priority, `BITTERS_REDUCED_LATENCY_PRIORITY` (49), sits just below the
+kernel's threaded interrupt handlers (50), which deliver the GPIO events.
 
 
 ## GPIO

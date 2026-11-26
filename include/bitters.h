@@ -64,9 +64,22 @@
 int bitters_init(void);
 
 /**
+ * SCHED_FIFO priority set by bitters_reduced_latency(): below the
+ * kernel's threaded interrupt handlers, which run at 50.
+ */
+#define BITTERS_REDUCED_LATENCY_PRIORITY 49
+
+/**
  * Try to reduce latency of IO access.
- * It will raise scheduling priority and lock page in memory
+ * It will switch the calling thread to SCHED_FIFO at
+ * BITTERS_REDUCED_LATENCY_PRIORITY and lock pages in memory
  * to avoid swapping.
+ *
+ * Only the calling thread changes scheduling, and threads it creates
+ * afterwards inherit it: call it before the first pin is enabled with
+ * an interrupt, so the thread that runs the callbacks inherits it too.
+ * It needs root or CAP_SYS_NICE (and CAP_IPC_LOCK, or a large enough
+ * RLIMIT_MEMLOCK, for the locking).
  *
  * @return < 0 in case of error (-errno)
  */

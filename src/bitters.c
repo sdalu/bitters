@@ -89,9 +89,11 @@ int
 bitters_reduced_latency(void) {
     int rc = 0;
 
-    /* Change scheduler priority to be more "real-time" */
+    /* Change scheduler priority to be more "real-time", but below the
+     * kernel's threaded interrupt handlers (FIFO 50): above them, a busy
+     * caller would delay the very GPIO events it waits for */
     struct sched_param sp = {
-        .sched_priority = sched_get_priority_max(SCHED_FIFO),
+        .sched_priority = BITTERS_REDUCED_LATENCY_PRIORITY,
     };
     if (sched_setscheduler(0, SCHED_FIFO, &sp) < 0)
 	rc = -errno;
