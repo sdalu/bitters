@@ -284,10 +284,30 @@ _bitters_gpio_ctrl_release(struct bitters_gpio_ctrl *ctrl)
 }
 
 #if defined(BITTERS_WITH_GPIO_IRQ) && defined(BITTERS_WITH_THREADS)
+/* Name of the IRQ thread: -DBITTERS_GPIO_IRQ_THREAD_NAME='"name"' to
+ * change it; an empty one means the default. Linux refuses a name over
+ * 15 characters with ERANGE and keeps the inherited one. The "" in
+ * front makes anything but a string literal a compile error */
+#define BITTERS_GPIO_IRQ_THREAD_DEFAULT "bitters_irq"
+#ifndef BITTERS_GPIO_IRQ_THREAD_NAME
+#define BITTERS_GPIO_IRQ_THREAD_NAME BITTERS_GPIO_IRQ_THREAD_DEFAULT
+#endif
+_Static_assert(sizeof("" BITTERS_GPIO_IRQ_THREAD_NAME) <= 16,
+	       "BITTERS_GPIO_IRQ_THREAD_NAME longer than 15 characters");
+
 static void *
 bitters_gpio_irq_processing(void *args) {
     struct bitters_gpio_ctrl *ctrl = args;
     bitters_gpio_in_irq_thread = 1;
+
+    /* Named from inside, so the name is set before any callback runs
+     * and a callback may still rename its thread; without a name of its
+     * own the thread shows its creator's in ps and top */
+    (void)pthread_setname_np(pthread_self(),
+			     sizeof("" BITTERS_GPIO_IRQ_THREAD_NAME) > 1
+			     ? "" BITTERS_GPIO_IRQ_THREAD_NAME
+			     : BITTERS_GPIO_IRQ_THREAD_DEFAULT);
+
     sigset_t mask;
     sigfillset(&mask);
     sigdelset(&mask, BITTERS_SIGIRQ);

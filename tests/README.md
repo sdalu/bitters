@@ -44,6 +44,7 @@ What each test pins down
 | `t_starvation` | a busy low-numbered line starving a higher-numbered one |
 | `t_irq_wait` | the documented poll-it-yourself path — a pin with no callback registered must keep blocking `irq_wait()` semantics, which the `O_NONBLOCK` toggle for callback pins must not leak into |
 | `t_irq_delivery` | plain edge delivery, 6/6 — the regression guard for all of the above |
+| `t_irq_thread_name` | the IRQ thread showing its creator's name in `ps -L`/`top` instead of `bitters_irq` — it names itself before any callback runs |
 | `t_pins_dangling` | `pin_disable()` leaving a released pin in the controller table (white-box: includes `../src/gpio.c`) |
 | `t_race_after` | using a pin after two threads raced on it — must not crash, invariant must hold |
 | `t_race_enable` | controller/descriptor leak after concurrent `pin_enable()` on one pin |

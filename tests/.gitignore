@@ -9,6 +9,7 @@ t_init_repeat
 t_irq_delivery
 t_irq_wait
 t_irq_sibling_reconfig
+t_irq_thread_name
 t_lock_stress
 t_pin_rw
 t_pins_dangling

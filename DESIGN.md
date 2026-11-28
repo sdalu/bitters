@@ -186,6 +186,15 @@ it when a registration changes -- the signal is unblocked only inside
 callback may itself enable, disable or re-register pins, including
 siblings, because the lock is not held while it runs.
 
+The thread names itself `bitters_irq` as its first act, rather than the
+creator naming it after `pthread_create()`: from inside, the name is set
+before any callback can run, so an application that renames the thread
+from its callback always has the last word. Every controller's thread
+carries the same name, `-DBITTERS_GPIO_IRQ_THREAD_NAME` replaces it at
+build time, and an empty one falls back to the default. A per-chip name (`irq:gpiochip0`) would be closer to
+the 15-character limit Linux enforces, and the limit fails with `ERANGE`,
+leaving the inherited name in place.
+
 
 The transmit buffer is const
 ----------------------------

@@ -379,7 +379,11 @@ For interrupt callback processing (common when porting device SDKs):
 * Built without it, `bitters_gpio_irq_callback()` is still declared and
   still links; it returns `-ENOSYS`
 
-Callbacks run on a thread bitters starts per gpiochip. It polls a private
+Callbacks run on a thread bitters starts per gpiochip, named `bitters_irq`
+in `ps -L` and `top`. Build with
+`-DBITTERS_GPIO_IRQ_THREAD_NAME='"name"'` for another name (15 characters
+at most, checked at compile time; an empty one means the default). A
+callback may also rename its thread. It polls a private
 copy of the descriptor table, so registering or disabling a pin from
 another thread never races the poll, and it releases its lock around your
 callback, so the callback may itself enable, disable or re-register pins:
