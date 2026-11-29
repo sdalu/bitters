@@ -36,7 +36,8 @@ PLAIN   = t_i2c_endian t_delay t_spi_args t_i2c_args t_spi_bufsize t_version
 GPIO    = t_init_repeat t_irq_delivery t_irq_sibling_reconfig t_pins_dangling \
           t_race_after t_race_enable t_lock_stress t_errno t_c8 t_starvation \
           t_soak t_allocfail t_cross_teardown t_irq_wait t_pin_rw \
-          t_ctrl_lookup t_active_low t_irq_thread_name
+          t_ctrl_lookup t_active_low t_irq_thread_name \
+          t_irq_thread_name_custom t_irq_thread_name_empty
 SUPPORT = support/close_clobber.so support/fcntl_fail.so support/alloc_fail.so
 
 .SUFFIXES:
@@ -83,19 +84,45 @@ t_init_repeat: t_init_repeat.c $(GPIOSRC)
 t_pins_dangling: t_pins_dangling.c $(GPIOSRC)
 	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -DNDEBUG -o $@ t_pins_dangling.c $(LDLIBS)
 
+# The thread name is a build option: the same test, built with a name of
+# its own and with an empty one, which means the default.
+t_irq_thread_name_custom: t_irq_thread_name.c $(GPIOSRC)
+	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -DNDEBUG \
+	    -DBITTERS_GPIO_IRQ_THREAD_NAME='"t_custom"' \
+	    -o $@ t_irq_thread_name.c $(GPIOSRC) $(LDLIBS)
+
+t_irq_thread_name_empty: t_irq_thread_name.c $(GPIOSRC)
+	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -DNDEBUG \
+	    -DBITTERS_GPIO_IRQ_THREAD_NAME='""' \
+	    -o $@ t_irq_thread_name.c $(GPIOSRC) $(LDLIBS)
+
 .c.so:
 	$(CC) $(ALL_CFLAGS) -shared -fPIC -o $@ $< -ldl
 
 # --- running ---------------------------------------------------------
 # The mockup chips are discovered in the recipe: $(shell) is GNU-only.
 # t_cross_teardown needs a second chip and reports 77 (skip) without one.
-tests: $(PLAIN)
+tests: $(PLAIN) thread-name-literal
 	@./t_version
 	@BITTERS_SILENCE_WARNING=1 ./t_i2c_endian
 	@BITTERS_SILENCE_WARNING=1 ./t_delay
 	@BITTERS_SILENCE_WARNING=1 ./t_spi_args
 	@BITTERS_SILENCE_WARNING=1 ./t_i2c_args
 	@./t_spi_bufsize
+
+# A bare -DBITTERS_GPIO_IRQ_THREAD_NAME makes the name the integer 1, and
+# a compiler that only warns about int-to-pointer conversion builds a
+# library whose IRQ thread segfaults: it must not compile. The warning is
+# kept a warning, as on GCC 13 and older, so that only the string-literal
+# guard in gpio.c can refuse it; the control build proves the command
+# compiles at all, so a failure is the guard's and not a broken command.
+thread-name-literal:
+	@lit="$(CC) -fsyntax-only -Wno-error=int-conversion $(CPPFLAGS) $(GPIOSRC)"; \
+	 if ! $$lit 2>/dev/null; then \
+	     echo "thread name literal: control build failed" >&2; exit 1; fi; \
+	 if $$lit -DBITTERS_GPIO_IRQ_THREAD_NAME 2>/dev/null; then \
+	     echo "thread name literal: a bare define compiled" >&2; exit 1; fi; \
+	 echo "thread name literal: ok"
 
 tests-gpio: all
 	@set -- `gpiodetect 2>/dev/null | sed -n 's/^\(gpiochip[0-9]*\) \[gpio-mockup.*/\1/p'`; \
@@ -149,4 +176,4 @@ tests-endian:
 clean:
 	rm -f $(PLAIN) $(GPIO) $(SUPPORT) *.o
 
-.PHONY: all tests tests-gpio tests-endian clean
+.PHONY: all tests tests-gpio tests-endian thread-name-literal clean
