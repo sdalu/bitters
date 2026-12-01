@@ -170,6 +170,26 @@ the kernel's, so read, write, `defval` and the reported edges are all
 logical with no code in bitters to keep consistent.
 
 
+Bias applies to both directions; its reminder only where a line floats
+----------------------------------------------------------------------
+
+`cfg.bias` is passed to the kernel for an input and for an output alike.
+A released open-drain or open-source line is not driven, so its pull is
+what sets the level it rests at: a reset line released onto a boot-time
+pull-down rests low. The kernel accepts a bias on an output request.
+
+`BITTERS_GPIO_BIAS_DEFAULT` keeps the boot pull and prints a reminder, but
+only for an input or an open-drain or open-source output. A push-pull
+output is always driven, so its pull cannot change its level, and the
+reminder there would be noise.
+
+Two alternatives were set aside. Refusing a bias on a push-pull output
+with `-EINVAL` would reject a request the kernel accepts and that does no
+harm. Printing the reminder for every pin left at the default would add
+a stderr line to every push-pull user, about a setting that cannot affect
+their line.
+
+
 One interrupt thread per gpiochip
 ---------------------------------
 

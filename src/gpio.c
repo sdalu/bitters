@@ -810,24 +810,6 @@ bitters_gpio_pin_enable(bitters_gpio_pin_t *pin, bitters_gpio_cfg_t *cfg)
 	    rc = -EINVAL;
 	    goto failed;
 	}
-	switch(cfg->bias) {
-	case BITTERS_GPIO_BIAS_DISABLED:
-	    flags |= GPIO_V2_LINE_FLAG_BIAS_DISABLED;
-	    break;
-	case BITTERS_GPIO_BIAS_PULL_UP:
-	    flags |= GPIO_V2_LINE_FLAG_BIAS_PULL_UP;
-	    break;
-	case BITTERS_GPIO_BIAS_PULL_DOWN:
-	    flags |= GPIO_V2_LINE_FLAG_BIAS_PULL_DOWN;
-	    break;
-	case BITTERS_GPIO_BIAS_DEFAULT:
-	    BITTERS_GPIO_WARN_ABOUT_HARDWARE_CONFIG();
-	    break;
-	default:
-	    BITTERS_GPIO_LOG("unexepected bias value");
-	    rc = -EINVAL;
-	    goto failed;
-	}
 	break;
 
     case BITTERS_GPIO_DIR_OUTPUT:
@@ -850,6 +832,31 @@ bitters_gpio_pin_enable(bitters_gpio_pin_t *pin, bitters_gpio_cfg_t *cfg)
 
     default:
 	BITTERS_GPIO_LOG("unexepected direction value");
+	rc = -EINVAL;
+	goto failed;
+    }
+
+    // Bias, for either direction: a released open-drain or open-source
+    // line is not driven, so its pull decides the level it rests at.
+    // Leaving the pull to the boot configuration matters only where
+    // the line can float, so a push-pull output is not warned about.
+    switch(cfg->bias) {
+    case BITTERS_GPIO_BIAS_DISABLED:
+	flags |= GPIO_V2_LINE_FLAG_BIAS_DISABLED;
+	break;
+    case BITTERS_GPIO_BIAS_PULL_UP:
+	flags |= GPIO_V2_LINE_FLAG_BIAS_PULL_UP;
+	break;
+    case BITTERS_GPIO_BIAS_PULL_DOWN:
+	flags |= GPIO_V2_LINE_FLAG_BIAS_PULL_DOWN;
+	break;
+    case BITTERS_GPIO_BIAS_DEFAULT:
+	if ((cfg->dir  == BITTERS_GPIO_DIR_INPUT   ) ||
+	    (cfg->mode != BITTERS_GPIO_MODE_DEFAULT))
+	    BITTERS_GPIO_WARN_ABOUT_HARDWARE_CONFIG();
+	break;
+    default:
+	BITTERS_GPIO_LOG("unexepected bias value");
 	rc = -EINVAL;
 	goto failed;
     }

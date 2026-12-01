@@ -37,7 +37,7 @@ GPIO    = t_init_repeat t_irq_delivery t_irq_sibling_reconfig t_pins_dangling \
           t_race_after t_race_enable t_lock_stress t_errno t_c8 t_starvation \
           t_soak t_allocfail t_cross_teardown t_irq_wait t_pin_rw \
           t_ctrl_lookup t_active_low t_irq_thread_name \
-          t_irq_thread_name_custom t_irq_thread_name_empty
+          t_irq_thread_name_custom t_irq_thread_name_empty t_output_bias
 SUPPORT = support/close_clobber.so support/fcntl_fail.so support/alloc_fail.so
 
 .SUFFIXES:
