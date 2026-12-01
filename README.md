@@ -663,6 +663,12 @@ P1_15, reset on P1_18). Its reset line is active-low and must not be
 driven high from outside, so it is declared `active_low` and open-drain:
 writing 1 pulls it low, writing 0 lets go of it.
 
+Disabling the pin, or the program exiting, does not let go of the line:
+it keeps the last value written. On a Raspberry Pi Zero W (kernel 6.18) a
+line closed while pulled low stays an output driven low, which holds the
+radio in reset. Release it (write 0 here) before
+`bitters_gpio_pin_disable()`, and on every path out of the program.
+
 ```c
 #include "bitters.h"
 #include "bitters/rpi.h"
