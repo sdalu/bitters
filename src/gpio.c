@@ -9,11 +9,6 @@
  * https://lwn.net/ml/linux-kernel/20240115004847.22369-2-warthog618@gmail.com/
  */
 
-/* Kernel: 4.19.75-v7+
- * BUG_1: using OPEN_DRAIN or OPEN_SOURCE disable setting the line
- *        https://github.com/raspberrypi/linux/commit/410ab742a50348afa389d55f3c7bf03538ce4210#diff-a8583939a10364379827fe5c47f52dbf
- */
-
 #if defined(BITTERS_WITH_GPIO_IRQ) && !defined(BITTERS_WITH_THREADS)
 #error BITTERS_WITH_GPIO_IRQ requires BITTERS_WITH_THREADS
 #endif
