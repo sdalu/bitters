@@ -79,7 +79,7 @@ _bitters_i2c_warn_about_hardware_config(void) {
 #  define BITTERS_I2C_WARN_ABOUT_HARDWARE_CONFIG()			\
     _bitters_i2c_warn_about_hardware_config()
 #else
-#  define BITTERS_I2C_WARN_ABOUT_HARDWARE_CONFIG()
+#  define BITTERS_I2C_WARN_ABOUT_HARDWARE_CONFIG()	((void)0)
 #endif
 
 
