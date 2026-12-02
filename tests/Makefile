@@ -102,13 +102,29 @@ t_irq_thread_name_empty: t_irq_thread_name.c $(GPIOSRC)
 # --- running ---------------------------------------------------------
 # The mockup chips are discovered in the recipe: $(shell) is GNU-only.
 # t_cross_teardown needs a second chip and reports 77 (skip) without one.
-tests: $(PLAIN) thread-name-literal
+tests: $(PLAIN) thread-name-literal silenced-build
 	@./t_version
 	@BITTERS_SILENCE_WARNING=1 ./t_i2c_endian
 	@BITTERS_SILENCE_WARNING=1 ./t_delay
 	@BITTERS_SILENCE_WARNING=1 ./t_spi_args
 	@BITTERS_SILENCE_WARNING=1 ./t_i2c_args
 	@./t_spi_bufsize
+
+# A warning silenced at build time takes the other branch of each
+# warning macro, which no other build here compiles: an empty expansion
+# there leaves an `if` with no body, and a -Werror consumer that silences
+# the warnings fails to build. Each define is compiled on its own, since
+# they select different branches in different files.
+SILENCED = ../src/gpio.c ../src/i2c.c ../src/spi.c
+silenced-build:
+	@for d in BITTERS_SILENCE_WARNING BITTERS_SILENCE_RPI_WARNING \
+	          BITTERS_SILENCE_SPI_BUFSIZE_WARNING; do \
+	     if ! $(CC) -fsyntax-only $(WARNINGS) -Werror $(CPPFLAGS) -D$$d \
+	              $(SILENCED); then \
+	         echo "silenced build: -D$$d does not build with -Werror" >&2; \
+	         exit 1; fi; \
+	 done; \
+	 echo "silenced build: ok"
 
 # A bare -DBITTERS_GPIO_IRQ_THREAD_NAME makes the name the integer 1, and
 # a compiler that only warns about int-to-pointer conversion builds a
@@ -176,4 +192,4 @@ tests-endian:
 clean:
 	rm -f $(PLAIN) $(GPIO) $(SUPPORT) *.o
 
-.PHONY: all tests tests-gpio tests-endian thread-name-literal clean
+.PHONY: all tests tests-gpio tests-endian thread-name-literal silenced-build clean

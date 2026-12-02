@@ -67,6 +67,7 @@ What each test pins down
 | `check-subset.sh` | the vendoring subsets in `bitters.cmake` and the README: each one has to link, and a call into a subsystem that was not named has to be refused at compile time |
 | `check-features.sh` | `make features` no longer being the interface the README documents: output that is not shell, either name gone from it, a name `make sources` already claims, flags that do not move when a knob is turned off, or a comment line that does not replay to the same answer |
 | `t_i2c_endian` | the `read`/`write` bitfield view of `dir` matching the transfer constants |
+| `silenced-build` (a `make tests` step) | a build that silences warnings at compile time (`-DBITTERS_SILENCE_WARNING`, `_RPI_WARNING`, `_SPI_BUFSIZE_WARNING`, each on its own) not compiling cleanly with `-Wall -Wextra -Werror`: those defines take the other branch of the warning macros, which no other build compiles. A macro that expands to nothing there left an `if` with an empty body (`-Wempty-body`) |
 | `thread-name-literal` (a `make tests` step) | a bare `-DBITTERS_GPIO_IRQ_THREAD_NAME` compiling: the macro is then `1`, and a compiler that only warns about int-to-pointer conversion (GCC 13 and older) builds a library whose IRQ thread segfaults. Compiled with `-Wno-error=int-conversion`, so only the string-literal guard in `gpio.c` can refuse it, beside a control build that must succeed |
 
 `support/` holds `LD_PRELOAD` interposers used to reach failure paths the
