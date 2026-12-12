@@ -126,6 +126,9 @@ struct bitters_gpio_ctrl {
     struct pollfd *fds;			// shared table, under irq_lock
     struct pollfd *pfds;		// irq thread's private snapshot
     bitters_gpio_pin_t **pins;
+    bitters_gpio_pin_t *cb_running;	// pin whose callback runs, or NULL
+    unsigned long cb_seq;		// callbacks started so far
+    pthread_cond_t cb_done;		// a callback returned
 #endif
 };
 
@@ -189,6 +192,7 @@ static void
 _bitters_gpio_ctrl_free(struct bitters_gpio_ctrl *ctrl)
 {
 #if defined(BITTERS_WITH_GPIO_IRQ) && defined(BITTERS_WITH_THREADS)
+    pthread_cond_destroy(&ctrl->cb_done);
     pthread_mutex_destroy(&ctrl->irq_lock);
     free(ctrl->fds);
     free(ctrl->pfds);
@@ -245,15 +249,13 @@ _bitters_gpio_ctrl_destroy(struct bitters_gpio_ctrl *ctrl)
  * unlinked from the list, so unreachable by other threads -- for the
  * caller to destroy once it holds no lock at all; NULL otherwise. */
 static struct bitters_gpio_ctrl *
-_bitters_gpio_pin_release_ctrl(bitters_gpio_pin_t *pin)
+_bitters_gpio_ctrl_unref(struct bitters_gpio_ctrl *ctrl)
 {
-    struct bitters_gpio_ctrl *ctrl = pin->ctrl;
     int last;
 
     BITTERS_GPIO_CTRLS_LOCK();
     BITTERS_GPIO_ASSERT(ctrl->refcount > 0);
     ctrl->refcount--;
-    pin->ctrl = NULL;
     last = (ctrl->refcount == 0);
     if (last) {
 	/* Unlink while holding the lock, so no other thread can find
@@ -264,6 +266,48 @@ _bitters_gpio_pin_release_ctrl(bitters_gpio_pin_t *pin)
 
     return last ? ctrl : NULL;
 }
+
+static struct bitters_gpio_ctrl *
+_bitters_gpio_pin_release_ctrl(bitters_gpio_pin_t *pin)
+{
+    struct bitters_gpio_ctrl *ctrl = pin->ctrl;
+    pin->ctrl = NULL;
+    return _bitters_gpio_ctrl_unref(ctrl);
+}
+
+#if defined(BITTERS_WITH_GPIO_IRQ) && defined(BITTERS_WITH_THREADS)
+/* Take one more reference on a controller the caller already reaches
+ * through a pin it holds the pins lock for, so the controller outlives
+ * the release of that lock */
+static void
+_bitters_gpio_ctrl_ref(struct bitters_gpio_ctrl *ctrl)
+{
+    BITTERS_GPIO_CTRLS_LOCK();
+    ctrl->refcount++;
+    BITTERS_GPIO_CTRLS_UNLOCK();
+}
+
+/* Wait until a callback already running for pin has returned. The pin
+ * must have been taken out of the dispatch table first, so that no new
+ * one starts; a callback started later, after a re-registration, is
+ * not waited for (cb_seq tells them apart).
+ * Must be called with the pins lock released, since the callback may
+ * take it, and not from an interrupt thread: a callback disabling its
+ * own pin would wait for itself, and two threads could wait for each
+ * other's callbacks. */
+static void
+_bitters_gpio_irq_quiesce(struct bitters_gpio_ctrl *ctrl,
+			  bitters_gpio_pin_t *pin)
+{
+    if (bitters_gpio_in_irq_thread)
+	return;
+    pthread_mutex_lock(&ctrl->irq_lock);
+    unsigned long seq = ctrl->cb_seq;
+    while ((ctrl->cb_running == pin) && (ctrl->cb_seq == seq))
+	pthread_cond_wait(&ctrl->cb_done, &ctrl->irq_lock);
+    pthread_mutex_unlock(&ctrl->irq_lock);
+}
+#endif
 
 
 /* Destroy a controller handed back by _bitters_gpio_pin_release_ctrl().
@@ -377,9 +421,13 @@ bitters_gpio_irq_processing(void *args) {
 		continue;
 	    /* Don't hold the lock during the callback: it may
 	     * legitimately re-register or disable the pin */
+	    ctrl->cb_running = pin;
+	    ctrl->cb_seq++;
 	    pthread_mutex_unlock(&ctrl->irq_lock);
 	    cb(pin, cb_args);
 	    pthread_mutex_lock(&ctrl->irq_lock);
+	    ctrl->cb_running = NULL;
+	    pthread_cond_broadcast(&ctrl->cb_done);
 	}
 	pthread_mutex_unlock(&ctrl->irq_lock);
     };
@@ -570,6 +618,13 @@ _bitters_gpio_ctrl_create(const char *devname)
 	BITTERS_GPIO_LOG("failed to create irq table lock");
 	goto failed;
     }
+    rc = pthread_cond_init(&ctrl->cb_done, NULL);
+    if (rc != 0) {
+	errno = rc;
+	BITTERS_GPIO_LOG("failed to create irq callback condition");
+	pthread_mutex_destroy(&ctrl->irq_lock);
+	goto failed;
+    }
 
     // Create IRQ processing thread
     rc = pthread_create(&ctrl->irq_thread, NULL,
@@ -578,6 +633,7 @@ _bitters_gpio_ctrl_create(const char *devname)
 	/* pthread_* return a positive error number, and don't set errno */
 	errno = rc;
 	BITTERS_GPIO_LOG("failed to create irq processing thread");
+	pthread_cond_destroy(&ctrl->cb_done);
 	pthread_mutex_destroy(&ctrl->irq_lock);
 	goto failed;
     }
@@ -994,12 +1050,22 @@ bitters_gpio_pin_disable(bitters_gpio_pin_t *pin)
     pin->flags = 0;
     pin->fd    = -1;
 
-    // Release the controller reference (the controller itself is
-    // destroyed when its last pin is released)
-    if (pin->ctrl != NULL)
-	dying = _bitters_gpio_pin_release_ctrl(pin);
+    // Detach from the controller, but keep its reference until a
+    // callback still running for this pin has returned: the caller may
+    // free the pin as soon as this call returns
+    struct bitters_gpio_ctrl *ctrl = pin->ctrl;
+    pin->ctrl = NULL;
 
     BITTERS_GPIO_PINS_UNLOCK();
+
+    if (ctrl != NULL) {
+#if defined(BITTERS_WITH_GPIO_IRQ) && defined(BITTERS_WITH_THREADS)
+	_bitters_gpio_irq_quiesce(ctrl, pin);
+#endif
+	// Release the controller reference (the controller itself is
+	// destroyed when its last pin is released)
+	dying = _bitters_gpio_ctrl_unref(ctrl);
+    }
 
     /* Teardown happens with no lock held: it joins the irq thread */
     _bitters_gpio_ctrl_release(dying);
@@ -1153,9 +1219,22 @@ bitters_gpio_irq_callback(bitters_gpio_pin_t *pin,
     pthread_mutex_unlock(&pin->ctrl->irq_lock);
 
     /* Notify irq processing thread of changes */
-    int rc = pthread_kill(pin->ctrl->irq_thread, BITTERS_SIGIRQ);
+    struct bitters_gpio_ctrl *ctrl = pin->ctrl;
+    int rc = pthread_kill(ctrl->irq_thread, BITTERS_SIGIRQ);
 
-    BITTERS_GPIO_PINS_UNLOCK();
+    /* Unregistering returns only once a callback already running for
+     * this pin has finished: the caller goes on to tear down what the
+     * callback uses. The extra reference keeps the controller alive
+     * while the pins lock is released, which the wait needs since the
+     * callback may itself take that lock */
+    if (cb == NULL) {
+	_bitters_gpio_ctrl_ref(ctrl);
+	BITTERS_GPIO_PINS_UNLOCK();
+	_bitters_gpio_irq_quiesce(ctrl, pin);
+	_bitters_gpio_ctrl_release(_bitters_gpio_ctrl_unref(ctrl));
+    } else {
+	BITTERS_GPIO_PINS_UNLOCK();
+    }
 
     if (rc != 0) {
 	/* pthread_* return a positive error number, and don't set errno */

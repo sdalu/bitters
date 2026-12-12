@@ -410,6 +410,14 @@ callback, so the callback may itself enable, disable or re-register pins:
   └─────────────────────────┘
 ```
 
+Unregistering a callback (`bitters_gpio_irq_callback(pin, NULL, NULL)`)
+and `bitters_gpio_pin_disable()` return only once a callback already
+running for that pin has returned. Whatever the callback uses — a queue,
+a mutex, the pin itself — can be torn down as soon as either call
+returns. Called from a callback, they do not wait: a callback disabling
+its own pin would wait for itself, and two threads could each wait for
+the other's callback.
+
 ### Logging & Debug
 
 Enable additional compilation flags to enable assertions and logging.

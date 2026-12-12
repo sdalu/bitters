@@ -215,6 +215,19 @@ build time, and an empty one falls back to the default. A per-chip name (`irq:gp
 the 15-character limit Linux enforces, and the limit fails with `ERANGE`,
 leaving the inherited name in place.
 
+Unregistering and disabling wait for a running callback; a
+callback does not. The dispatch loop records which pin's callback is
+running, under `irq_lock`; `bitters_gpio_irq_callback(pin, NULL)` and
+`bitters_gpio_pin_disable()` take the pin out of the table, then wait on
+a condition until that callback has returned. The wait is made with the
+pins lock released, since the callback may take it, and an extra
+controller reference keeps the controller alive meanwhile. A call from an
+interrupt thread skips the wait: a callback disabling its own pin would
+wait for itself, and two controllers' threads could wait on each other
+as they could join each other. Leaving callers to quiesce themselves was
+the alternative, set aside because the pin is caller-allocated: without
+the wait, nothing a caller can do tells it when the pin may be freed.
+
 
 The transmit buffer is const
 ----------------------------

@@ -275,6 +275,9 @@ int bitters_gpio_pin_enable(bitters_gpio_pin_t *pin, bitters_gpio_cfg_t *cfg);
 
 /**
  * Disable the pin.
+ * @note Returns only once a callback already running for the pin has
+ *       returned, so the pin may be freed afterwards. Called from an
+ *       interrupt callback it does not wait.
  *
  * @param pin 		pin identification
  * @return < 0 in case of error (-errno)
@@ -328,6 +331,10 @@ int bitters_gpio_irq_fill_pollfd(bitters_gpio_pin_t *pin, struct pollfd *pfd);
 /**
  * Register a callback for processing interrupt on pin.
  * @note Undefined behaviour if used with bitters_gpio_irq_wait or poll
+ * @note Unregistering (cb NULL) returns only once a callback already
+ *       running for the pin has returned, so what it uses may be torn
+ *       down afterwards. Called from an interrupt callback it does not
+ *       wait.
  * @note Always declared. A library built without BITTERS_WITH_GPIO_IRQ
  *       and BITTERS_WITH_THREADS returns @c -ENOSYS here instead of
  *       omitting the function, so this header does not depend on how
